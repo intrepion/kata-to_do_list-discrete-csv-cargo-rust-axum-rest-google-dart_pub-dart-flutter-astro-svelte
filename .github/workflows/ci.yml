@@ -36,6 +36,9 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run build
+      - name: Report built landing page smoke
+        continue-on-error: true
+        run: node --test tests/landing.test.mjs
   flutter:
     name: Flutter analyze, widget test and web build
     runs-on: ubuntu-latest
@@ -56,4 +59,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Report authored Flutter line coverage
+        continue-on-error: true
+        shell: bash
+        run: |
+          flutter test --coverage
+          awk '
+            /^SF:/ { scoped = ($0 ~ /^SF:lib\//) }
+            scoped && /^LF:/ { found += substr($0, 4) }
+            scoped && /^LH:/ { hit += substr($0, 4) }
+            END {
+              if (!found) { print "No authored Dart line data"; exit 1 }
+              printf "Authored Dart lines: %d/%d (%0.2f%%)\n", hit, found, 100 * hit / found
+            }' coverage/lcov.info
       - run: flutter build web
